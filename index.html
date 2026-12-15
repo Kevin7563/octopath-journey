@@ -3676,6 +3676,18 @@ movePlayer=function(dLat,dLng){
  if(!blocked(S.player.lat,lo))return origMove(0,dLng);
  /* 被擋住：沿牆滑動失敗就停 */
 };
+
+setInterval(function(){
+ if(typeof S==='undefined'||S.mode==='gps'||!S.player)return;
+ if(!blocked(S.player.lat,S.player.lng))return;
+ for(var r=8;r<=200;r+=8){
+  for(var a=0;a<16;a++){
+   var th=a/16*Math.PI*2;
+   var la=S.player.lat+Math.cos(th)*r/M_LAT, lo=S.player.lng+Math.sin(th)*r/mLng(S.player.lat);
+   if(!blocked(la,lo)){S.player.lat=la;S.player.lng=lo;if(typeof view!=='undefined'&&view.follow){view.lat=la;view.lng=lo}toast('你卡在建築物裡，已移到附近室外');return}
+  }
+ }
+},1000);
 })();
 </script>
 </body>
