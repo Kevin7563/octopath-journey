@@ -1810,7 +1810,24 @@ function draw(now) {
 }
 
 /* ---------- 移動 ---------- */
+var _polys=null,_polyFc=-1;
+function _buildPolys(){_polys=[];Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if((f[1]==="b"||f[1]==="w")&&f[3]&&f[3].length>2){var la=f[3].map(function(q){return q[0]}),lo=f[3].map(function(q){return q[1]});_polys.push({pts:f[3],a:Math.min.apply(0,la),b:Math.max.apply(0,la),c:Math.min.apply(0,lo),d:Math.max.apply(0,lo)})}})}
+function _blocked(lat,lng){var fc=Object.keys(S.feats).length;if(!_polys||_polyFc!==fc){_buildPolys();_polyFc=fc}
+ for(var i=0;i<_polys.length;i++){var p=_polys[i];if(lat<p.a||lat>p.b||lng<p.c||lng>p.d)continue;
+  var ins=false,pts=p.pts;for(var a=0,b=pts.length-1;a<pts.length;b=a++){var yi=pts[a][0],xi=pts[a][1],yj=pts[b][0],xj=pts[b][1];if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}
+  if(ins)return true}return false}
+setInterval(function(){if(S.mode==="gps"||!S.player||!_blocked(S.player.lat,S.player.lng))return;
+ for(var r=8;r<=220;r+=8)for(var a=0;a<16;a++){var th=a/16*Math.PI*2,la=S.player.lat+Math.cos(th)*r/M_LAT,lo=S.player.lng+Math.sin(th)*r/mLng(S.player.lat);
+  if(!_blocked(la,lo)){S.player.lat=la;S.player.lng=lo;if(view.follow){view.lat=la;view.lng=lo}toast("你卡在建築物裡，已移到附近室外");return}}},800);
 function movePlayer(dLat, dLng) {
+  if(S.mode!=="gps"){
+    var la=S.player.lat+dLat,lo=S.player.lng+dLng;
+    if(_blocked(la,lo)){
+      if(!_blocked(la,S.player.lng))dLng=0;
+      else if(!_blocked(S.player.lat,lo))dLat=0;
+      else return;
+    }
+  }
   var old = { lat: S.player.lat, lng: S.player.lng };
   S.player.lat += dLat; S.player.lng += dLng;
   var d = distM(old.lat, old.lng, S.player.lat, S.player.lng);
@@ -3696,5 +3713,40 @@ setInterval(function(){
   new Image().src='https://hits.sh/kevin7563.github.io/octopath-journey.svg';
   new Image().src='https://hits.sh/kevin7563.github.io/octopath-journey/'+today+'.svg';}
 }catch(e){}})();
-</script></body>
+</script><script>
+(function(){
+var btn=document.createElement('button');btn.textContent='♪ 音樂：關';
+btn.style.cssText='position:fixed;right:10px;bottom:118px;z-index:9998;background:rgba(16,22,46,.92);color:#ffd94d;border:2px solid #ffd94d;padding:8px 10px;font-weight:bold;border-radius:8px';
+document.body.appendChild(btn);
+var AC=null,on=false,mode='map',step=0,timer=null,lastLv=null;
+var SONGS={
+ map:{tempo:170,wave:'square',vol:.05,notes:[262,330,392,523,392,330,294,392,440,523,659,523,440,392,330,294,262,330,392,523,587,523,440,392,349,440,523,440,392,330,294,0]},
+ battle:{tempo:110,wave:'sawtooth',vol:.045,notes:[220,220,262,220,311,262,220,196,220,220,262,330,311,262,247,0,208,208,247,208,294,247,208,185,196,220,247,262,247,220,196,0]},
+ shop:{tempo:260,wave:'triangle',vol:.07,notes:[392,494,587,494,440,523,659,523,349,440,523,440,392,494,587,0,392,494,587,784,659,587,494,440,392,0,330,392,494,0,0,0]}
+};
+function note(f,dur,wave,vol){if(!f)return;var o=AC.createOscillator(),g=AC.createGain();o.type=wave;o.frequency.value=f;
+ g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur/1000*.95);
+ o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur/1000)}
+function detect(){
+ var shop=document.querySelector('#panelShop.open');
+ if(typeof battle!=='undefined'&&battle.open)return'battle';
+ if(shop)return'shop';
+ return'map';
+}
+function tickSong(){
+ var m=detect();if(m!==mode){mode=m;step=0}
+ var s=SONGS[mode];note(s.notes[step%s.notes.length],s.tempo,s.wave,s.vol);
+ if(step%4===0)note(s.notes[step%s.notes.length]/2,s.tempo*2,'triangle',s.vol*.8);
+ step++;timer=setTimeout(tickSong,s.tempo);
+}
+function fanfare(){if(!on||!AC)return;[523,659,784,1047,784,1047].forEach(function(f,i){setTimeout(function(){note(f,220,'square',.07)},i*140)})}
+setInterval(function(){if(typeof knownLv!=='undefined'){if(lastLv!==null&&knownLv>lastLv)fanfare();lastLv=knownLv}},500);
+btn.onclick=function(){
+ on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
+ if(on){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume();step=0;tickSong()}
+ else clearTimeout(timer);
+};
+})();
+</script>
+</body>
 </html>
