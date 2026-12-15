@@ -3512,5 +3512,31 @@ requestAnimationFrame(tick);
 window.addEventListener("beforeunload", save);
 document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
 </script>
-<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js')}</script></body>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js')}</script>
+<script>
+(function(){
+ var bar=document.createElement('div');
+ bar.style.cssText='position:fixed;left:8px;bottom:64px;z-index:9999;display:flex;gap:6px';
+ function btn(t){var b=document.createElement('button');b.textContent=t;b.style.cssText='background:rgba(10,14,26,.85);color:#f5ecd7;border:1px solid #c9a84c;border-radius:8px;padding:6px 10px;font-size:13px';return b}
+ var ex=btn('匯出存檔'), im=btn('匯入存檔');
+ ex.onclick=function(){
+   var data={}; for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);data[k]=localStorage.getItem(k)}
+   var blob=new Blob([JSON.stringify({game:'octopath-journey',savedAt:new Date().toISOString(),data:data},null,2)],{type:'application/json'});
+   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='八方旅程存檔備份.json';a.click();URL.revokeObjectURL(a.href);
+ };
+ im.onclick=function(){
+   var inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+   inp.onchange=function(){var f=inp.files[0];if(!f)return;var r=new FileReader();
+     r.onload=function(){try{var o=JSON.parse(r.result);var d=o.data||o;
+       if(!confirm('匯入會覆蓋目前進度，確定嗎？'))return;
+       Object.keys(d).forEach(function(k){localStorage.setItem(k,d[k])});
+       alert('匯入完成，重新載入中');location.reload();
+     }catch(e){alert('檔案格式不對，匯入失敗')}};
+     r.readAsText(f)};
+   inp.click();
+ };
+ bar.appendChild(ex);bar.appendChild(im);document.body.appendChild(bar);
+})();
+</script>
+</body>
 </html>
