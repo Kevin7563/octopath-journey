@@ -3621,7 +3621,7 @@ document.addEventListener('click',function(e){
 var polys=null;
 function buildPolys(){polys=[];Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if((f[1]==='b'||f[1]==='w')&&f[3]&&f[3].length>2){var la=f[3].map(function(p){return p[0]}),lo=f[3].map(function(p){return p[1]});polys.push({k:f[1],pts:f[3],a:Math.min.apply(0,la),b:Math.max.apply(0,la),c:Math.min.apply(0,lo),d:Math.max.apply(0,lo)})}})}
 function inPoly(lat,lng,pts){var ins=false;for(var i=0,j=pts.length-1;i<pts.length;j=i++){var yi=pts[i][0],xi=pts[i][1],yj=pts[j][0],xj=pts[j][1];if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
-function blocked(lat,lng){if(!polys||polys.length!==window._polyN){buildPolys();window._polyN=polys.length}
+function blocked(lat,lng){var fc=Object.keys(S.feats).length;if(!polys||window._polyN!==fc){buildPolys();window._polyN=fc}
  for(var i=0;i<polys.length;i++){var p=polys[i];if(lat<p.a||lat>p.b||lng<p.c||lng>p.d)continue;if(inPoly(lat,lng,p.pts))return true}return false}
 function lineClear(a,b){var d=distM(a.lat,a.lng,b.lat,b.lng),n=Math.max(1,Math.ceil(d/6));for(var i=1;i<n;i++){var t=i/n;if(blocked(a.lat+(b.lat-a.lat)*t,a.lng+(b.lng-a.lng)*t))return false}return true}
 function findPath(start,goal){
