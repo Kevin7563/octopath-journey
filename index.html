@@ -1826,6 +1826,35 @@ function _blocked(lat,lng){if(_nearRoad(lat,lng))return false;var fc=Object.keys
 setInterval(function(){if(S.mode==="gps"||!S.player||!_blocked(S.player.lat,S.player.lng))return;
  var best=null,bd=1e9;Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if(f[1]==="r"||f[1]==="R"||f[1]==="p")(f[3]||[]).forEach(function(q){var d=distM(S.player.lat,S.player.lng,q[0],q[1]);if(d<bd&&!_blocked(q[0],q[1])){bd=d;best=q}})});
  if(best){S.player.lat=best[0];S.player.lng=best[1];if(view.follow){view.lat=best[0];view.lng=best[1]}toast("你卡在建築物裡，已移到附近道路")}},800);
+
+function _lineClear(a,b){var d=distM(a.lat,a.lng,b.lat,b.lng),n=Math.max(1,Math.ceil(d/6));for(var i=1;i<n;i++){var t=i/n;if(_blocked(a.lat+(b.lat-a.lat)*t,a.lng+(b.lng-a.lng)*t))return false}return true}
+function _findPath(start,goal){
+ if(_blocked(goal.lat,goal.lng)){toast("那裡是建築物或水域，無法前往");return null}
+ if(_lineClear(start,goal))return[{lat:goal.lat,lng:goal.lng}];
+ var step=12,ml=mLng(start.lat);
+ function toG(p){return[Math.round((p.lng-start.lng)*ml/step),Math.round((p.lat-start.lat)*M_LAT/step)]}
+ function toP(x,y){return{lat:start.lat+y*step/M_LAT,lng:start.lng+x*step/ml}}
+ var g=toG(goal),maxR=Math.min(100,Math.ceil(distM(start.lat,start.lng,goal.lat,goal.lng)/step)+30);
+ var open=[{x:0,y:0,f:0}],came={},gs={"0,0":0},seen={},end=null,guard=0;
+ var dirs=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41],[1,-1,1.41],[-1,1,1.41],[-1,-1,1.41]];
+ while(open.length&&guard++<40000){
+  var bi=0;for(var q=1;q<open.length;q++)if(open[q].f<open[bi].f)bi=q;
+  var cur=open.splice(bi,1)[0],ck=cur.x+","+cur.y;if(seen[ck])continue;seen[ck]=1;
+  if(Math.hypot(g[0]-cur.x,g[1]-cur.y)<=1){end=cur;break}
+  for(var i=0;i<8;i++){var nx=cur.x+dirs[i][0],ny=cur.y+dirs[i][1];
+   if(Math.abs(nx)>maxR||Math.abs(ny)>maxR)continue;
+   var pp=toP(nx,ny);if(_blocked(pp.lat,pp.lng))continue;
+   var nk=nx+","+ny,ng=(gs[ck]||0)+dirs[i][2];
+   if(gs[nk]==null||ng<gs[nk]){gs[nk]=ng;came[nk]=ck;open.push({x:nx,y:ny,f:ng+Math.hypot(g[0]-nx,g[1]-ny)})}}
+ }
+ if(!end){toast("找不到可走的路線");return null}
+ var path=[],k=end.x+","+end.y;
+ while(k&&k!=="0,0"){var xy=k.split(",");path.unshift(toP(+xy[0],+xy[1]));k=came[k]}
+ path.push({lat:goal.lat,lng:goal.lng});
+ var smooth=[],from={lat:start.lat,lng:start.lng};
+ for(var i2=0;i2<path.length;i2++){if(!_lineClear(from,path[i2])){smooth.push(path[i2-1]);from=path[i2-1]}}
+ smooth.push({lat:goal.lat,lng:goal.lng});return smooth;
+}
 function movePlayer(dLat, dLng) {
   if(S.mode!=="gps"&&!_blocked(S.player.lat,S.player.lng)){
     var la=S.player.lat+dLat,lo=S.player.lng+dLng;
@@ -1866,12 +1895,13 @@ function tick(now) {
       movePlayer(vy / (mag || 1) * speed * dt / M_LAT,
                  vx / (mag || 1) * speed * dt / mLng(S.player.lat));
     } else if (moveTarget) {
-      var d = distM(S.player.lat, S.player.lng, moveTarget.lat, moveTarget.lng);
-      if (d < 4) moveTarget = null;
-      else {
-        var step = Math.min(d, 70 * dt) / d;
-        movePlayer((moveTarget.lat - S.player.lat) * step,
-                   (moveTarget.lng - S.player.lng) * step);
+      if(moveTarget._path===undefined)moveTarget._path=_findPath(S.player,moveTarget);
+      var wp=moveTarget._path&&moveTarget._path[0];
+      if(!wp){moveTarget=null}
+      else{
+        var d=distM(S.player.lat,S.player.lng,wp.lat,wp.lng);
+        if(d<5){moveTarget._path.shift()}
+        else{var step=Math.min(d,70*dt)/d;movePlayer((wp.lat-S.player.lat)*step,(wp.lng-S.player.lng)*step)}
       }
     }
   }
@@ -3680,41 +3710,6 @@ function findPath(start,goal){
  for(var i=0;i<path.length;i++){if(!lineClear(from,path[i])){smooth.push(path[i-1]);from=path[i-1]}}smooth.push(goal);
  return smooth;
 }
-var origMove=movePlayer,pathQueue=[],lastTarget=null;
-movePlayer=function(dLat,dLng){
- if(typeof S==='undefined'||S.mode==='gps')return origMove(dLat,dLng);
- /* 點擊移動：偵測新目標並尋路 */
- if(moveTarget&&moveTarget!==lastTarget){
-   lastTarget=moveTarget;
-   var goal={lat:moveTarget.lat,lng:moveTarget.lng};
-   if(blocked(goal.lat,goal.lng)){toast('那裡是建築物或水域，無法前往');moveTarget=null;pathQueue=[];return}
-   pathQueue=findPath({lat:S.player.lat,lng:S.player.lng},goal)||[];
-   if(!pathQueue.length){toast('找不到可走的路線');moveTarget=null;return}
- }
- if(moveTarget&&pathQueue.length){
-   var wp=pathQueue[0],d=distM(S.player.lat,S.player.lng,wp.lat,wp.lng);
-   if(d<5){pathQueue.shift();if(!pathQueue.length){moveTarget=null;lastTarget=null;return}wp=pathQueue[0];d=distM(S.player.lat,S.player.lng,wp.lat,wp.lng)}
-   var stepM=Math.min(d,Math.hypot(dLat*M_LAT,dLng*mLng(S.player.lat))||1);
-   dLat=(wp.lat-S.player.lat)/d*stepM/M_LAT;dLng=(wp.lng-S.player.lng)/d*stepM/mLng(S.player.lat);
- } else if(!moveTarget){lastTarget=null;pathQueue=[]}
- var la=S.player.lat+dLat,lo=S.player.lng+dLng;
- if(!blocked(la,lo))return origMove(dLat,dLng);
- if(!blocked(la,S.player.lng))return origMove(dLat,0);
- if(!blocked(S.player.lat,lo))return origMove(0,dLng);
- /* 被擋住：沿牆滑動失敗就停 */
-};
-
-setInterval(function(){
- if(typeof S==='undefined'||S.mode==='gps'||!S.player)return;
- if(!blocked(S.player.lat,S.player.lng))return;
- for(var r=8;r<=200;r+=8){
-  for(var a=0;a<16;a++){
-   var th=a/16*Math.PI*2;
-   var la=S.player.lat+Math.cos(th)*r/M_LAT, lo=S.player.lng+Math.sin(th)*r/mLng(S.player.lat);
-   if(!blocked(la,lo)){S.player.lat=la;S.player.lng=lo;if(typeof view!=='undefined'&&view.follow){view.lat=la;view.lng=lo}toast('你卡在建築物裡，已移到附近室外');return}
-  }
- }
-},1000);
 })();
 </script>
 <script>
@@ -3777,5 +3772,5 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  else clearTimeout(timer)};
 })();
 </script>
-<div style='position:fixed;left:6px;bottom:64px;z-index:9997;color:#8fd3ff;font-size:11px;background:rgba(0,0,0,.5);padding:2px 6px'>版本 20261216b</div></body>
+<div style='position:fixed;left:6px;bottom:64px;z-index:9997;color:#8fd3ff;font-size:11px;background:rgba(0,0,0,.5);padding:2px 6px'>版本 20261216c</div></body>
 </html>
