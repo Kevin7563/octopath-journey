@@ -1817,10 +1817,10 @@ function _blocked(lat,lng){var fc=Object.keys(S.feats).length;if(!_polys||_polyF
   var ins=false,pts=p.pts;for(var a=0,b=pts.length-1;a<pts.length;b=a++){var yi=pts[a][0],xi=pts[a][1],yj=pts[b][0],xj=pts[b][1];if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}
   if(ins)return true}return false}
 setInterval(function(){if(S.mode==="gps"||!S.player||!_blocked(S.player.lat,S.player.lng))return;
- for(var r=8;r<=220;r+=8)for(var a=0;a<16;a++){var th=a/16*Math.PI*2,la=S.player.lat+Math.cos(th)*r/M_LAT,lo=S.player.lng+Math.sin(th)*r/mLng(S.player.lat);
-  if(!_blocked(la,lo)){S.player.lat=la;S.player.lng=lo;if(view.follow){view.lat=la;view.lng=lo}toast("你卡在建築物裡，已移到附近室外");return}}},800);
+ var best=null,bd=1e9;Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if(f[1]==="r"||f[1]==="R"||f[1]==="p")(f[3]||[]).forEach(function(q){var d=distM(S.player.lat,S.player.lng,q[0],q[1]);if(d<bd&&!_blocked(q[0],q[1])){bd=d;best=q}})});
+ if(best){S.player.lat=best[0];S.player.lng=best[1];if(view.follow){view.lat=best[0];view.lng=best[1]}toast("你卡在建築物裡，已移到附近道路")}},800);
 function movePlayer(dLat, dLng) {
-  if(S.mode!=="gps"){
+  if(S.mode!=="gps"&&!_blocked(S.player.lat,S.player.lng)){
     var la=S.player.lat+dLat,lo=S.player.lng+dLng;
     if(_blocked(la,lo)){
       if(!_blocked(la,S.player.lng))dLng=0;
@@ -3719,33 +3719,44 @@ var btn=document.createElement('button');btn.textContent='♪ 音樂：關';
 btn.style.cssText='position:fixed;right:10px;bottom:118px;z-index:9998;background:rgba(16,22,46,.92);color:#ffd94d;border:2px solid #ffd94d;padding:8px 10px;font-weight:bold;border-radius:8px';
 document.body.appendChild(btn);
 var AC=null,on=false,mode='map',step=0,timer=null,lastLv=null;
+/* 紅白機三聲道：主旋律 square、和聲 square、貝斯 triangle、噪音鼓 */
 var SONGS={
- map:{tempo:170,wave:'square',vol:.05,notes:[262,330,392,523,392,330,294,392,440,523,659,523,440,392,330,294,262,330,392,523,587,523,440,392,349,440,523,440,392,330,294,0]},
- battle:{tempo:110,wave:'sawtooth',vol:.045,notes:[220,220,262,220,311,262,220,196,220,220,262,330,311,262,247,0,208,208,247,208,294,247,208,185,196,220,247,262,247,220,196,0]},
- shop:{tempo:260,wave:'triangle',vol:.07,notes:[392,494,587,494,440,523,659,523,349,440,523,440,392,494,587,0,392,494,587,784,659,587,494,440,392,0,330,392,494,0,0,0]}
+ map:{tempo:150,
+  mel:[523,659,784,659,880,784,659,587,523,659,784,1047,988,880,784,659,698,880,784,659,587,659,523,0,587,659,784,659,523,0,0,0],
+  har:[262,330,392,330,440,392,330,294,262,330,392,523,494,440,392,330,349,440,392,330,294,330,262,0,294,330,392,330,262,0,0,0],
+  bas:[131,0,196,0,175,0,196,0,131,0,196,0,147,0,196,0,175,0,196,0,131,0,196,0,147,196,131,0,98,0,131,0]},
+ battle:{tempo:105,
+  mel:[440,440,523,440,622,523,440,392,440,440,523,659,622,523,494,0,415,415,494,415,587,494,415,370,392,440,494,523,494,440,392,0],
+  har:[220,220,262,220,311,262,220,196,220,220,262,330,311,262,247,0,208,208,247,208,294,247,208,185,196,220,247,262,247,220,196,0],
+  bas:[110,110,110,110,104,104,98,98,110,110,110,110,123,123,131,131,104,104,104,104,98,98,93,93,98,98,110,110,98,98,82,82]},
+ shop:{tempo:240,
+  mel:[784,659,587,659,698,587,523,587,659,784,880,784,659,587,523,0,587,659,698,659,587,523,494,523,587,0,523,0,392,0,0,0],
+  har:[392,330,294,330,349,294,262,294,330,392,440,392,330,294,262,0,294,330,349,330,294,262,247,262,294,0,262,0,196,0,0,0],
+  bas:[131,0,196,0,175,0,196,0,131,0,196,0,147,0,196,0,175,0,196,0,131,0,147,0,98,0,131,0,98,0,131,0]}
 };
 function note(f,dur,wave,vol){if(!f)return;var o=AC.createOscillator(),g=AC.createGain();o.type=wave;o.frequency.value=f;
- g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur/1000*.95);
+ g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur/1000*.92);
  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur/1000)}
-function detect(){
- var shop=document.querySelector('#panelShop.open');
- if(typeof battle!=='undefined'&&battle.open)return'battle';
- if(shop)return'shop';
- return'map';
-}
-function tickSong(){
- var m=detect();if(m!==mode){mode=m;step=0}
- var s=SONGS[mode];note(s.notes[step%s.notes.length],s.tempo,s.wave,s.vol);
- if(step%4===0)note(s.notes[step%s.notes.length]/2,s.tempo*2,'triangle',s.vol*.8);
- step++;timer=setTimeout(tickSong,s.tempo);
-}
-function fanfare(){if(!on||!AC)return;[523,659,784,1047,784,1047].forEach(function(f,i){setTimeout(function(){note(f,220,'square',.07)},i*140)})}
+function drum(strong){var len=AC.sampleRate*.05,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+ for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+ var src=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter();
+ src.buffer=buf;f.type=strong?'lowpass':'highpass';f.frequency.value=strong?400:6000;
+ g.gain.value=strong?.12:.04;src.connect(f);f.connect(g);g.connect(AC.destination);src.start()}
+function detect(){if(typeof battle!=='undefined'&&battle.open)return'battle';
+ if(document.querySelector('#panelShop.open'))return'shop';return'map'}
+function tickSong(){var m=detect();if(m!==mode){mode=m;step=0}
+ var s=SONGS[mode],i=step%s.mel.length;
+ note(s.mel[i],s.tempo,'square',.045);
+ note(s.har[i],s.tempo,'square',.022);
+ note(s.bas[i],s.tempo,'triangle',.07);
+ if(mode!=='shop'){if(step%4===0)drum(true);else if(step%2===0)drum(false)}
+ step++;timer=setTimeout(tickSong,s.tempo)}
+function fanfare(){if(!on||!AC)return;[523,659,784,1047].forEach(function(f,i){
+ setTimeout(function(){note(f,260,'square',.06);note(f/2,260,'triangle',.06);note(f*1.25,260,'square',.03)},i*160)})}
 setInterval(function(){if(typeof knownLv!=='undefined'){if(lastLv!==null&&knownLv>lastLv)fanfare();lastLv=knownLv}},500);
-btn.onclick=function(){
- on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
+btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  if(on){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume();step=0;tickSong()}
- else clearTimeout(timer);
-};
+ else clearTimeout(timer)};
 })();
 </script>
 </body>
