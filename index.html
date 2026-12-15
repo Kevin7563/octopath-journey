@@ -1812,7 +1812,14 @@ function draw(now) {
 /* ---------- 移動 ---------- */
 var _polys=null,_polyFc=-1;
 function _buildPolys(){_polys=[];Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if((f[1]==="b"||f[1]==="w")&&f[3]&&f[3].length>2){var la=f[3].map(function(q){return q[0]}),lo=f[3].map(function(q){return q[1]});_polys.push({pts:f[3],a:Math.min.apply(0,la),b:Math.max.apply(0,la),c:Math.min.apply(0,lo),d:Math.max.apply(0,lo)})}})}
-function _blocked(lat,lng){var fc=Object.keys(S.feats).length;if(!_polys||_polyFc!==fc){_buildPolys();_polyFc=fc}
+var _roads=null;
+function _nearRoad(lat,lng){if(!_roads){_roads=[];Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if(f[1]==="r"||f[1]==="R"||f[1]==="p"){var pts=f[3]||[];for(var i=1;i<pts.length;i++)_roads.push([pts[i-1],pts[i]])}})}
+ var ml=mLng(lat);for(var i=0;i<_roads.length;i++){var a=_roads[i][0],b=_roads[i][1];
+  if(Math.abs(a[0]-lat)>0.001&&Math.abs(b[0]-lat)>0.001)continue;
+  var ax=(a[1]-lng)*ml,ay=(a[0]-lat)*M_LAT,bx=(b[1]-lng)*ml,by=(b[0]-lat)*M_LAT;
+  var dx=bx-ax,dy=by-ay,t=dx||dy?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy))):0;
+  var px=ax+dx*t,py=ay+dy*t;if(px*px+py*py<100)return true}return false}
+function _blocked(lat,lng){if(_nearRoad(lat,lng))return false;var fc=Object.keys(S.feats).length;if(!_polys||_polyFc!==fc){_buildPolys();_roads=null;_polyFc=fc}
  for(var i=0;i<_polys.length;i++){var p=_polys[i];if(lat<p.a||lat>p.b||lng<p.c||lng>p.d)continue;
   var ins=false,pts=p.pts;for(var a=0,b=pts.length-1;a<pts.length;b=a++){var yi=pts[a][0],xi=pts[a][1],yj=pts[b][0],xj=pts[b][1];if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}
   if(ins)return true}return false}
