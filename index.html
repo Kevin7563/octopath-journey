@@ -3547,5 +3547,31 @@ document.addEventListener("visibilitychange", function () { if (document.hidden)
  wrap.appendChild(toggle);wrap.appendChild(menu);document.body.appendChild(wrap);
 })();
 </script>
+
+<script>
+(function(){
+ var notified={};
+ function ask(){ if('Notification' in window && Notification.permission==='default') Notification.requestPermission(); }
+ document.addEventListener('click',ask,{once:true});
+ setInterval(function(){
+   try{
+     if(!('Notification' in window)||Notification.permission!=='granted')return;
+     if(typeof enemies==='undefined'||typeof S==='undefined'||!S.player)return;
+     enemies.forEach(function(e){
+       var d=distM(S.player.lat,S.player.lng,e.lat,e.lng);
+       if(d<=100 && !notified[e.id]){
+         notified[e.id]=Date.now();
+         var name=(e.type&&e.type.name)||e.name||'敵人';
+         var lv=e.lv?(' Lv.'+e.lv):'';
+         navigator.serviceWorker&&navigator.serviceWorker.ready.then(function(r){
+           r.showNotification('⚔️ 八方旅程：附近有敵人',{body:name+lv+' 在約 '+Math.round(d)+' 公尺外，靠近 80 公尺內可戰鬥',icon:'icons/icon-192.png',tag:'enemy-'+e.id,vibrate:[200,100,200]});
+         }).catch(function(){ new Notification('⚔️ 八方旅程：附近有敵人',{body:name+lv+' 在約 '+Math.round(d)+' 公尺外'}); });
+       }
+       if(d>200) delete notified[e.id];
+     });
+   }catch(err){}
+ },5000);
+})();
+</script>
 </body>
 </html>
