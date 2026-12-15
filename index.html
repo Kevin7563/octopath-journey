@@ -3389,7 +3389,10 @@ window.addEventListener("keyup", function (e) {
 /* ---------- 按鈕與面板 ---------- */
 $("btnGps").onclick = function () { setMode("gps"); };
 $("btnSim").onclick = function () { setMode("sim"); };
-$("btnScan").onclick = function () { fetchArea(S.player.lat, S.player.lng, true); };
+$("btnScan").onclick = function () { fetchArea(S.player.lat, S.player.lng, true);
+  if(S.mode!=="gps"){var best=null,bd=1e9;Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if(f[1]==="r"||f[1]==="R"||f[1]==="p")(f[3]||[]).forEach(function(q){var d=distM(S.player.lat,S.player.lng,q[0],q[1]);if(d<bd){bd=d;best=q}})});
+   if(best){S.player.lat=best[0];S.player.lng=best[1];view.follow=true;view.lat=best[0];view.lng=best[1];reveal();toast("已把角色移到附近道路上")}}
+};
 $("zoomIn").onclick = function () { zoomBy(1.35, W / 2, H / 2); };
 $("zoomOut").onclick = function () { zoomBy(0.74, W / 2, H / 2); };
 $("recenter").onclick = function () {
@@ -3719,40 +3722,48 @@ var btn=document.createElement('button');btn.textContent='♪ 音樂：關';
 btn.style.cssText='position:fixed;right:10px;bottom:118px;z-index:9998;background:rgba(16,22,46,.92);color:#ffd94d;border:2px solid #ffd94d;padding:8px 10px;font-weight:bold;border-radius:8px';
 document.body.appendChild(btn);
 var AC=null,on=false,mode='map',step=0,timer=null,lastLv=null;
-/* 紅白機三聲道：主旋律 square、和聲 square、貝斯 triangle、噪音鼓 */
+function N(n){return 440*Math.pow(2,(n-69)/12)}
+/* 原創紅白機風：64 步樂句、和弦進行、琶音伴奏（非任何現有曲目） */
 var SONGS={
- map:{tempo:150,
-  mel:[523,659,784,659,880,784,659,587,523,659,784,1047,988,880,784,659,698,880,784,659,587,659,523,0,587,659,784,659,523,0,0,0],
-  har:[262,330,392,330,440,392,330,294,262,330,392,523,494,440,392,330,349,440,392,330,294,330,262,0,294,330,392,330,262,0,0,0],
-  bas:[131,0,196,0,175,0,196,0,131,0,196,0,147,0,196,0,175,0,196,0,131,0,196,0,147,196,131,0,98,0,131,0]},
- battle:{tempo:105,
-  mel:[440,440,523,440,622,523,440,392,440,440,523,659,622,523,494,0,415,415,494,415,587,494,415,370,392,440,494,523,494,440,392,0],
-  har:[220,220,262,220,311,262,220,196,220,220,262,330,311,262,247,0,208,208,247,208,294,247,208,185,196,220,247,262,247,220,196,0],
-  bas:[110,110,110,110,104,104,98,98,110,110,110,110,123,123,131,131,104,104,104,104,98,98,93,93,98,98,110,110,98,98,82,82]},
- shop:{tempo:240,
-  mel:[784,659,587,659,698,587,523,587,659,784,880,784,659,587,523,0,587,659,698,659,587,523,494,523,587,0,523,0,392,0,0,0],
-  har:[392,330,294,330,349,294,262,294,330,392,440,392,330,294,262,0,294,330,349,330,294,262,247,262,294,0,262,0,196,0,0,0],
-  bas:[131,0,196,0,175,0,196,0,131,0,196,0,147,0,196,0,175,0,196,0,131,0,147,0,98,0,131,0,98,0,131,0]}
+ map:{tempo:145,
+  mel:[72,76,79,76,81,79,76,74,72,76,79,84,83,81,79,76,77,81,79,76,74,76,72,0,74,76,79,76,72,0,67,0,
+       72,76,79,76,81,84,83,81,79,76,74,76,77,74,71,74,72,76,79,81,79,76,74,71,72,0,67,72,76,0,0,0],
+  chord:[[60,64,67],[57,60,64],[53,57,60],[55,59,62],[60,64,67],[57,60,64],[53,57,60],[55,59,62],
+         [60,64,67],[57,60,64],[53,57,60],[55,59,62],[60,64,67],[53,57,60],[55,59,62],[60,64,67]],
+  bass:[48,55,45,52,41,48,43,50,48,55,45,52,41,48,43,50]},
+ battle:{tempo:100,
+  mel:[69,69,72,69,75,72,69,67,69,69,72,76,75,72,71,0,68,68,71,68,74,71,68,66,67,69,71,72,71,69,67,0,
+       69,72,76,79,76,72,75,72,69,72,76,81,79,76,75,72,74,71,68,71,74,77,74,71,72,69,67,64,69,0,0,0],
+  chord:[[57,60,64],[57,60,64],[53,57,60],[52,56,59],[57,60,64],[53,57,60],[52,56,59],[57,60,64],
+         [57,60,64],[53,57,60],[50,53,57],[52,56,59],[57,60,64],[50,53,57],[52,56,59],[57,60,64]],
+  bass:[45,45,41,40,45,41,40,45,45,41,38,40,45,38,40,45]},
+ shop:{tempo:230,
+  mel:[79,76,74,76,77,74,72,74,76,79,81,79,76,74,72,0,74,76,77,76,74,72,71,72,74,0,72,0,67,0,0,0,
+       79,76,74,76,77,81,79,76,74,76,72,74,71,0,72,0,74,76,77,81,79,76,74,71,72,0,67,72,76,0,0,0],
+  chord:[[60,64,67],[53,57,60],[57,60,64],[55,59,62],[60,64,67],[53,57,60],[55,59,62],[60,64,67],
+         [60,64,67],[53,57,60],[57,60,64],[55,59,62],[53,57,60],[57,60,64],[55,59,62],[60,64,67]],
+  bass:[48,41,45,43,48,41,43,48,48,41,45,43,41,45,43,48]}
 };
-function note(f,dur,wave,vol){if(!f)return;var o=AC.createOscillator(),g=AC.createGain();o.type=wave;o.frequency.value=f;
+function note(midi,dur,wave,vol){if(!midi)return;var o=AC.createOscillator(),g=AC.createGain();
+ o.type=wave;o.frequency.value=N(midi);
  g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur/1000*.92);
  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur/1000)}
 function drum(strong){var len=AC.sampleRate*.05,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
  for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
  var src=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter();
- src.buffer=buf;f.type=strong?'lowpass':'highpass';f.frequency.value=strong?400:6000;
- g.gain.value=strong?.12:.04;src.connect(f);f.connect(g);g.connect(AC.destination);src.start()}
+ src.buffer=buf;f.type=strong?'lowpass':'highpass';f.frequency.value=strong?380:6500;
+ g.gain.value=strong?.13:.035;src.connect(f);f.connect(g);g.connect(AC.destination);src.start()}
 function detect(){if(typeof battle!=='undefined'&&battle.open)return'battle';
  if(document.querySelector('#panelShop.open'))return'shop';return'map'}
 function tickSong(){var m=detect();if(m!==mode){mode=m;step=0}
- var s=SONGS[mode],i=step%s.mel.length;
- note(s.mel[i],s.tempo,'square',.045);
- note(s.har[i],s.tempo,'square',.022);
- note(s.bas[i],s.tempo,'triangle',.07);
- if(mode!=='shop'){if(step%4===0)drum(true);else if(step%2===0)drum(false)}
+ var s=SONGS[mode],i=step%64,bar=Math.floor(i/4)%16,ch=s.chord[bar];
+ note(s.mel[i],s.tempo,'square',.04);
+ note(ch[i%3]+12,s.tempo,'square',.016);          /* 琶音伴奏 */
+ if(i%2===0)note(s.bass[bar]+(i%4===2?7:0),s.tempo*2,'triangle',.065);
+ if(mode!=='shop'){if(i%4===0)drum(true);else if(i%2===0)drum(false)}
  step++;timer=setTimeout(tickSong,s.tempo)}
-function fanfare(){if(!on||!AC)return;[523,659,784,1047].forEach(function(f,i){
- setTimeout(function(){note(f,260,'square',.06);note(f/2,260,'triangle',.06);note(f*1.25,260,'square',.03)},i*160)})}
+function fanfare(){if(!on||!AC)return;[72,76,79,84,79,84].forEach(function(n,i){
+ setTimeout(function(){note(n,280,'square',.055);note(n-12,280,'triangle',.055);note(n+4,280,'square',.025)},i*150)})}
 setInterval(function(){if(typeof knownLv!=='undefined'){if(lastLv!==null&&knownLv>lastLv)fanfare();lastLv=knownLv}},500);
 btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  if(on){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume();step=0;tickSong()}
