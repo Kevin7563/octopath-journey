@@ -259,7 +259,8 @@
   @media (prefers-reduced-motion:reduce){.toast{animation:none}.barFill{transition:none}
     .questStory .blink,.claimBtn.ready{animation:none}}
 </style>
-</head>
+<style id="foldable-fix">html,body{width:100%;height:100%;height:100dvh;overflow:hidden}canvas{max-width:100dvw;max-height:100dvh}</style>
+<script>(function(){var t;function refit(){clearTimeout(t);t=setTimeout(function(){window.dispatchEvent(new Event('resize'))},120)}window.addEventListener('orientationchange',refit);if(window.visualViewport)visualViewport.addEventListener('resize',refit);if(window.matchMedia){var mq=matchMedia('(horizontal-viewport-segments: 2)');if(mq.addEventListener)mq.addEventListener('change',refit)}})();</script></head>
 <body>
 <canvas id="map" aria-label="像素風探索地圖"></canvas>
 
@@ -3586,6 +3587,95 @@ document.addEventListener("visibilitychange", function () { if (document.hidden)
      });
    }catch(err){}
  },5000);
+})();
+</script>
+<script>
+(function(){
+/* 圖鑑真實資訊 */
+var modal=document.createElement('div');
+modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:9999;display:none;align-items:center;justify-content:center;padding:16px';
+modal.innerHTML='<div style="background:#10162e;color:#f5ecd7;border:2px solid #ffd94d;max-width:520px;width:100%;max-height:88vh;overflow:auto;padding:16px;border-radius:10px"><div id=dexInfo></div><button id=dexClose style="width:100%;padding:12px;margin-top:12px;background:#ffd94d;border:0;font-weight:bold">關閉</button></div>';
+document.body.appendChild(modal);
+modal.querySelector('#dexClose').onclick=function(){modal.style.display='none'};
+modal.onclick=function(e){if(e.target===modal)modal.style.display='none'};
+function esc2(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+document.addEventListener('click',function(e){
+ var row=e.target.closest&&e.target.closest('#dexBody .row'); if(!row||typeof S==='undefined')return;
+ var name=row.querySelector('span').childNodes[0].textContent.trim();
+ var id=Object.keys(S.found).find(function(k){return S.found[k].name===name}); if(!id)return;
+ var f=S.found[id], poi=S.pois[id], lat=poi?poi[3]:null,lng=poi?poi[4]:null;
+ var q=encodeURIComponent(name+' 高雄');
+ var box=modal.querySelector('#dexInfo');
+ box.innerHTML='<h2 style="color:#ffd94d;margin:0 0 8px">'+esc2(name)+'</h2><p>'+esc2((typeof CAT_LABEL!=='undefined'&&CAT_LABEL[f.cat])||'地點')+(lat?'　'+lat.toFixed(5)+', '+lng.toFixed(5):'')+'</p><p id=dexDesc>查詢介紹中…</p><div id=dexPhoto></div><p><a target=_blank style="color:#8fd3ff" href="https://www.google.com/maps/search/?api=1&query='+q+'">在 Google 地圖查看照片、評分與評論 ↗</a></p>'+(lat?'<p><a target=_blank style="color:#8fd3ff" href="https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lng+'#map=18/'+lat+'/'+lng+'">OpenStreetMap 位置 ↗</a></p>':'');
+ modal.style.display='flex';
+ fetch('https://zh.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(name)+'&gsrlimit=1&prop=extracts|pageimages&exintro=1&explaintext=1&pithumbsize=600&format=json&origin=*')
+ .then(function(r){return r.json()}).then(function(d){
+   var pages=d.query&&d.query.pages, p=pages&&Object.values(pages)[0];
+   var desc=document.getElementById('dexDesc'), ph=document.getElementById('dexPhoto');
+   if(p&&p.extract){desc.textContent=p.extract.slice(0,500)}
+   else desc.textContent='公開資料庫查無專文介紹，點下方 Google 地圖可看店面照片、即時評分、營業時間與評論。';
+   if(p&&p.thumbnail)ph.innerHTML='<img src="'+p.thumbnail.source+'" style="width:100%;border-radius:8px">';
+ }).catch(function(){var d=document.getElementById('dexDesc');if(d)d.textContent='介紹查詢失敗，點下方 Google 地圖查看照片與評分。'});
+});
+/* 碰撞與尋路 */
+var polys=null;
+function buildPolys(){polys=[];Object.keys(S.feats).forEach(function(k){var f=S.feats[k];if((f[1]==='b'||f[1]==='w')&&f[3]&&f[3].length>2){var la=f[3].map(function(p){return p[0]}),lo=f[3].map(function(p){return p[1]});polys.push({k:f[1],pts:f[3],a:Math.min.apply(0,la),b:Math.max.apply(0,la),c:Math.min.apply(0,lo),d:Math.max.apply(0,lo)})}})}
+function inPoly(lat,lng,pts){var ins=false;for(var i=0,j=pts.length-1;i<pts.length;j=i++){var yi=pts[i][0],xi=pts[i][1],yj=pts[j][0],xj=pts[j][1];if(((yi>lat)!==(yj>lat))&&(lng<(xj-xi)*(lat-yi)/(yj-yi)+xi))ins=!ins}return ins}
+function blocked(lat,lng){if(!polys||polys.length!==window._polyN){buildPolys();window._polyN=polys.length}
+ for(var i=0;i<polys.length;i++){var p=polys[i];if(lat<p.a||lat>p.b||lng<p.c||lng>p.d)continue;if(inPoly(lat,lng,p.pts))return true}return false}
+function lineClear(a,b){var d=distM(a.lat,a.lng,b.lat,b.lng),n=Math.max(1,Math.ceil(d/6));for(var i=1;i<n;i++){var t=i/n;if(blocked(a.lat+(b.lat-a.lat)*t,a.lng+(b.lng-a.lng)*t))return false}return true}
+function findPath(start,goal){
+ if(lineClear(start,goal)&&!blocked(goal.lat,goal.lng))return[goal];
+ var step=12,lat0=start.lat,lng0=start.lng,ml=mLng(lat0);
+ function toG(p){return[Math.round((p.lng-lng0)*ml/step),Math.round((p.lat-lat0)*M_LAT/step)]}
+ function toP(x,y){return{lat:lat0+y*step/M_LAT,lng:lng0+x*step/ml}}
+ var g=toG(goal),maxR=Math.min(90,Math.ceil(distM(start.lat,start.lng,goal.lat,goal.lng)/step)+25);
+ var open=[{x:0,y:0,f:0}],came={},gs={'0,0':0},seen={};
+ function h(x,y){return Math.hypot(g[0]-x,g[1]-y)}
+ var dirs=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41],[1,-1,1.41],[-1,1,1.41],[-1,-1,1.41]];
+ var end=null,guard=0;
+ while(open.length&&guard++<30000){
+  open.sort(function(a,b){return a.f-b.f});var cur=open.shift(),ck=cur.x+','+cur.y;
+  if(seen[ck])continue;seen[ck]=1;
+  if(Math.hypot(g[0]-cur.x,g[1]-cur.y)<=1){end=cur;break}
+  for(var i=0;i<8;i++){var nx=cur.x+dirs[i][0],ny=cur.y+dirs[i][1];
+   if(Math.abs(nx)>maxR||Math.abs(ny)>maxR)continue;
+   var p=toP(nx,ny);if(blocked(p.lat,p.lng))continue;
+   var nk=nx+','+ny,ng=(gs[ck]||0)+dirs[i][2];
+   if(gs[nk]==null||ng<gs[nk]){gs[nk]=ng;came[nk]=ck;open.push({x:nx,y:ny,f:ng+h(nx,ny)})}}
+ }
+ if(!end)return null;
+ var path=[],k=end.x+','+end.y;
+ while(k&&k!=='0,0'){var xy=k.split(',');path.unshift(toP(+xy[0],+xy[1]));k=came[k]}
+ path.push(goal);
+ /* 拉直路徑 */
+ var smooth=[],from=start;
+ for(var i=0;i<path.length;i++){if(!lineClear(from,path[i])){smooth.push(path[i-1]);from=path[i-1]}}smooth.push(goal);
+ return smooth;
+}
+var origMove=movePlayer,pathQueue=[],lastTarget=null;
+movePlayer=function(dLat,dLng){
+ if(typeof S==='undefined'||S.mode==='gps')return origMove(dLat,dLng);
+ /* 點擊移動：偵測新目標並尋路 */
+ if(moveTarget&&moveTarget!==lastTarget){
+   lastTarget=moveTarget;
+   var goal={lat:moveTarget.lat,lng:moveTarget.lng};
+   if(blocked(goal.lat,goal.lng)){toast('那裡是建築物或水域，無法前往');moveTarget=null;pathQueue=[];return}
+   pathQueue=findPath({lat:S.player.lat,lng:S.player.lng},goal)||[];
+   if(!pathQueue.length){toast('找不到可走的路線');moveTarget=null;return}
+ }
+ if(moveTarget&&pathQueue.length){
+   var wp=pathQueue[0],d=distM(S.player.lat,S.player.lng,wp.lat,wp.lng);
+   if(d<5){pathQueue.shift();if(!pathQueue.length){moveTarget=null;lastTarget=null;return}wp=pathQueue[0];d=distM(S.player.lat,S.player.lng,wp.lat,wp.lng)}
+   var stepM=Math.min(d,Math.hypot(dLat*M_LAT,dLng*mLng(S.player.lat))||1);
+   dLat=(wp.lat-S.player.lat)/d*stepM/M_LAT;dLng=(wp.lng-S.player.lng)/d*stepM/mLng(S.player.lat);
+ } else if(!moveTarget){lastTarget=null;pathQueue=[]}
+ var la=S.player.lat+dLat,lo=S.player.lng+dLng;
+ if(!blocked(la,lo))return origMove(dLat,dLng);
+ if(!blocked(la,S.player.lng))return origMove(dLat,0);
+ if(!blocked(S.player.lat,lo))return origMove(0,dLng);
+ /* 被擋住：沿牆滑動失敗就停 */
+};
 })();
 </script>
 </body>
