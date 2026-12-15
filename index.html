@@ -3571,7 +3571,7 @@ requestAnimationFrame(tick);
 window.addEventListener("beforeunload", save);
 document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
 </script>
-<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js')}</script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})}</script>
 
 <script>
 (function(){
@@ -3773,5 +3773,5 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  else clearTimeout(timer)};
 })();
 </script>
-<div style='position:fixed;left:6px;bottom:64px;z-index:9997;color:#8fd3ff;font-size:11px;background:rgba(0,0,0,.5);padding:2px 6px'>版本 20261216e</div></body>
+<div style='position:fixed;left:6px;bottom:64px;z-index:9997;color:#8fd3ff;font-size:11px;background:rgba(0,0,0,.5);padding:2px 6px'>版本 20261216f</div></body>
 </html>
