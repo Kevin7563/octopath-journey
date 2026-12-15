@@ -512,7 +512,7 @@ function load() {
     S.dist = d.dist || 0; if (d.player) S.player = d.player;
     (d.cells || []).forEach(function (c) { S.cells[c] = 1; });
     (d.pois || []).forEach(function (p) { S.pois[p[0]] = p; });
-    S.fetched = d.fetched || [];
+    S.fetched = []; /* 地圖資料不存檔，重新載入後需重新查詢，避免已探索區空白 */
     if (d.hero) S.hero = { hp: d.hero.hp, mp: d.hero.mp, poison: !!d.hero.poison };
     // 道具欄：新版 inv；舊存檔把 hero.herb/ether/bomb 搬進來，不重置進度
     if (d.inv) {
@@ -3772,5 +3772,5 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  else clearTimeout(timer)};
 })();
 </script>
-<div style='position:fixed;left:6px;bottom:64px;z-index:9997;color:#8fd3ff;font-size:11px;background:rgba(0,0,0,.5);padding:2px 6px'>版本 20261216c</div></body>
+<div style='position:fixed;left:6px;bottom:64px;z-index:9997;color:#8fd3ff;font-size:11px;background:rgba(0,0,0,.5);padding:2px 6px'>版本 20261216d</div></body>
 </html>
