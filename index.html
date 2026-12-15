@@ -3524,7 +3524,22 @@ document.addEventListener("visibilitychange", function () { if (document.hidden)
  var menu=document.createElement('div');
  menu.style.cssText='display:none;flex-direction:column;gap:6px;margin-top:6px';
  function btn(t){var b=document.createElement('button');b.textContent=t;b.style.cssText='background:rgba(10,14,26,.9);color:#f5ecd7;border:1px solid #c9a84c;border-radius:8px;padding:8px 12px;font-size:13px;white-space:nowrap';return b}
- var ex=btn('匯出存檔'), im=btn('匯入存檔');
+ var ex=btn('匯出存檔'), im=btn('匯入存檔'), tn=btn('⌚ 測試手錶通知');
+ tn.onclick=function(){
+   menu.style.display='none';
+   if(!('Notification' in window)){alert('這個瀏覽器不支援通知，請用 Chrome 開啟遊戲');return}
+   function send(){
+     var title='⌚ 八方旅程：手錶通知測試', body='看到這則代表通知連動成功！靠近敵人 100 公尺內也會這樣提醒你。';
+     if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+       navigator.serviceWorker.ready.then(function(r){return r.showNotification(title,{body:body,icon:'icons/icon-192.png',tag:'watch-test',vibrate:[200,100,200]})})
+       .then(function(){alert('測試通知已送出，看一下手機通知列和手錶有沒有震動')})
+       .catch(function(){try{new Notification(title,{body:body});alert('測試通知已送出，看一下手機通知列和手錶有沒有震動')}catch(e){alert('通知送出失敗，請確認 Chrome 通知權限已開啟')}});
+     }else{try{new Notification(title,{body:body});alert('測試通知已送出，看一下手機通知列和手錶有沒有震動')}catch(e){alert('通知送出失敗，請確認 Chrome 通知權限已開啟')}}
+   }
+   if(Notification.permission==='granted')send();
+   else if(Notification.permission==='denied')alert('通知目前被封鎖。請到手機設定 → 應用程式 → Chrome（或八方旅程）→ 通知，開啟後再試一次；手錶同步也要在小米運動健康 App 的通知設定裡允許 Chrome。');
+   else Notification.requestPermission().then(function(p){if(p==='granted')send();else alert('還沒允許通知，手錶就不會收到提醒喔')});
+ };
  toggle.onclick=function(){menu.style.display=menu.style.display==='none'?'flex':'none'};
  ex.onclick=function(){
    var data={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);data[k]=localStorage.getItem(k)}
@@ -3543,7 +3558,7 @@ document.addEventListener("visibilitychange", function () { if (document.hidden)
      r.readAsText(f)};
    inp.click();menu.style.display='none';
  };
- menu.appendChild(ex);menu.appendChild(im);
+ menu.appendChild(ex);menu.appendChild(im);menu.appendChild(tn);
  wrap.appendChild(toggle);wrap.appendChild(menu);document.body.appendChild(wrap);
 })();
 </script>
