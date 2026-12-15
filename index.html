@@ -3690,5 +3690,11 @@ setInterval(function(){
 },1000);
 })();
 </script>
-</body>
+<script>
+(function(){try{var today=new Date().toISOString().slice(0,10);
+ if(localStorage.getItem('octo-counted')!==today){localStorage.setItem('octo-counted',today);
+  new Image().src='https://hits.sh/kevin7563.github.io/octopath-journey.svg';
+  new Image().src='https://hits.sh/kevin7563.github.io/octopath-journey/'+today+'.svg';}
+}catch(e){}})();
+</script></body>
 </html>
