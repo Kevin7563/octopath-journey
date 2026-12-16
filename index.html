@@ -3577,10 +3577,10 @@ document.addEventListener("visibilitychange", function () { if (document.hidden)
 (function(){
  var wrap=document.createElement('div');
  wrap.style.cssText='position:fixed;left:8px;top:118px;z-index:9999';
- var toggle=document.createElement('button');toggle.textContent='存';
- toggle.title='存檔備份';
+ var toggle=document.createElement('button');toggle.textContent='⚙';
+ toggle.title='系統功能';
  toggle.style.cssText='width:44px;height:44px;background:rgba(10,14,26,.85);color:#f5ecd7;border:1px solid #c9a84c;border-radius:8px;font-size:16px';
- var menu=document.createElement('div');
+ var menu=document.createElement('div');menu.id='sysMenu';
  menu.style.cssText='display:none;flex-direction:column;gap:6px;margin-top:6px';
  function btn(t){var b=document.createElement('button');b.textContent=t;b.style.cssText='background:rgba(10,14,26,.9);color:#f5ecd7;border:1px solid #c9a84c;border-radius:8px;padding:8px 12px;font-size:13px;white-space:nowrap';return b}
  var ex=btn('匯出存檔'), im=btn('匯入存檔'), tn=btn('⌚ 測試手錶通知');
@@ -3722,7 +3722,7 @@ function findPath(start,goal){
 </script><script>
 (function(){
 var btn=document.createElement('button');btn.textContent='♪ 音樂：關';
-btn.style.cssText='position:fixed;right:10px;bottom:118px;z-index:9998;background:rgba(16,22,46,.92);color:#ffd94d;border:2px solid #ffd94d;padding:8px 10px;font-weight:bold;border-radius:8px';
+btn.id='musicBtn';btn.style.cssText='display:none;background:rgba(16,22,46,.92);color:#ffd94d;border:2px solid #ffd94d;padding:8px 10px;font-weight:bold;border-radius:8px';
 document.body.appendChild(btn);
 var AC=null,on=false,mode='map',step=0,timer=null,lastLv=null;
 function N(n){return 440*Math.pow(2,(n-69)/12)}
@@ -3773,5 +3773,5 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  else clearTimeout(timer)};
 })();
 </script>
-<div style='position:fixed;left:6px;bottom:64px;z-index:9997;color:#8fd3ff;font-size:11px;background:rgba(0,0,0,.5);padding:2px 6px'>版本 20261216f</div></body>
+<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261216g';v.style.cssText='color:#8fd3ff;font-size:12px;padding:4px 6px';m.appendChild(v)}})();</script></body>
 </html>
