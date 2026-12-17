@@ -3990,8 +3990,8 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
      var x=xy[0],y=xy[1]-70,s=c.s*((typeof view!=='undefined')?view.scale:1);
      if(is3d){
        cloudShape(x+36*s,y+64*s,s,'rgba(30,40,60,.16)');           /* 地面影子 */
-       cloudShape(x,y+7*s,s,night?'rgba(40,50,80,.6)':'rgba(150,168,195,.55)');
-       cloudShape(x,y,s,night?'rgba(85,95,125,.85)':'rgba(255,255,255,.92)');
+       cloudShape(x,y+7*s,s,night?'rgba(40,50,80,.32)':'rgba(150,168,195,.30)');
+       cloudShape(x,y,s,night?'rgba(85,95,125,.50)':'rgba(255,255,255,.55)');
      }else{
        cloudShape(x,y+40*s,s*1.25,'rgba(30,40,60,.20)');          /* 2D 只留透明陰影 */
      }
@@ -4019,5 +4019,5 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  requestAnimationFrame(frame);
 })();
 </script>
-<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217h';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
+<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217i';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
 </html>
