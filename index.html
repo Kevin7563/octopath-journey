@@ -3773,5 +3773,59 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  else clearTimeout(timer)};
 })();
 </script>
-<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261216h';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
+<script>
+/* 自動備份：切出/關閉遊戲與升級時，下載存檔副本到裝置「下載」資料夾。
+   只複製、不還原；還原仍須在系統選單手動匯入。存檔未變不重複備份，
+   兩次至少間隔 5 分鐘（升級除外），每天最多 6 份，避免下載資料夾洗版。 */
+(function(){
+ var META='octo-autobackup-meta', TOGGLE='octo-autobackup';
+ function enabled(){return localStorage.getItem(TOGGLE)!=='0'}
+ function snapshot(){
+   if(typeof save==='function'){try{save()}catch(e){}}
+   var data={};
+   for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+     if(k!==META&&k!=='octo-counted')data[k]=localStorage.getItem(k)}
+   return data;
+ }
+ function hashOf(s){var h=5381;for(var i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return String(h)}
+ function backup(reason){
+   if(!enabled())return;
+   try{
+     var data=snapshot(), body=JSON.stringify(data), hash=hashOf(body);
+     var now=new Date(), today=now.toISOString().slice(0,10);
+     var meta={};try{meta=JSON.parse(localStorage.getItem(META)||'{}')}catch(e){}
+     if(meta.date!==today)meta={date:today,count:0,last:0,hash:''};
+     if(meta.hash===hash)return;                       /* 進度沒變，不重複備份 */
+     if(meta.count>=6)return;                          /* 每天最多 6 份 */
+     if(reason!=='levelup'&&Date.now()-meta.last<5*60*1000)return;
+     var pad=function(n){return String(n).padStart(2,'0')};
+     var name='八方旅程自動備份-'+today.replace(/-/g,'')+'-'+pad(now.getHours())+pad(now.getMinutes())+'.json';
+     var blob=new Blob([JSON.stringify({game:'octopath-journey',savedAt:now.toISOString(),autoBackup:reason,data:data},null,2)],{type:'application/json'});
+     var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+     document.body.appendChild(a);a.click();a.remove();
+     setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+     meta.count++;meta.last=Date.now();meta.hash=hash;
+     localStorage.setItem(META,JSON.stringify(meta));
+   }catch(e){}
+ }
+ document.addEventListener('visibilitychange',function(){if(document.hidden)backup('exit')});
+ window.addEventListener('pagehide',function(){backup('exit')});
+ var lastLv=null;
+ setInterval(function(){
+   if(typeof knownLv==='undefined'||knownLv===null)return;
+   if(lastLv!==null&&knownLv>lastLv)backup('levelup');
+   lastLv=knownLv;
+ },1000);
+ var menu=document.getElementById('sysMenu');
+ if(menu){
+   var t=document.createElement('button');
+   t.style.cssText='background:rgba(10,14,26,.9);color:#f5ecd7;border:1px solid #c9a84c;border-radius:8px;padding:8px 12px;font-size:13px;white-space:nowrap';
+   function label(){t.textContent='自動備份：'+(enabled()?'開':'關')}
+   label();
+   t.onclick=function(){localStorage.setItem(TOGGLE,enabled()?'0':'1');label()};
+   menu.appendChild(t);
+ }
+})();
+</script>
+<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217a';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
 </html>
