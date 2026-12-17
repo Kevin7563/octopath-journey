@@ -3951,7 +3951,15 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  setTimeout(fetchWeather,2000);setInterval(fetchWeather,10*60*1000);
  /* 雲朵與雨 */
  var clouds=[],drops=[];
- for(var i=0;i<7;i++)clouds.push({x:Math.random(),y:Math.random()*.55,s:.6+Math.random()*.9,v:.004+Math.random()*.006});
+ /* 雲朵錨定在世界座標（經緯度），自己隨機慢慢飄，不跟著玩家或畫面跑 */
+ function spawnCloud(c,anywhere){
+   var base=(typeof view!=='undefined')?view:{lat:22.6658,lng:120.3151};
+   c.lat=base.lat+(Math.random()-.5)*.008;
+   c.lng=base.lng+(anywhere?(Math.random()-.5)*.010:-.006-Math.random()*.002);
+   c.s=.7+Math.random()*.9; c.v=1.5+Math.random()*2.5; c.ph=Math.random()*7;
+   return c;
+ }
+ for(var i=0;i<7;i++)clouds.push(spawnCloud({},true));
  for(var j=0;j<130;j++)drops.push({x:Math.random(),y:Math.random(),v:.55+Math.random()*.5});
  function cloudShape(x,y,s,fill){
    ctx.fillStyle=fill;
@@ -3974,8 +3982,12 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
    var nCloud=weather==='sunny'?4:7;
    for(var i=0;i<nCloud;i++){
      var c=clouds[i];
-     c.x+=c.v*dt/1000; if(c.x>1.25)c.x=-.25;
-     var x=c.x*W,y=40+c.y*H*.7,s=c.s*(W/420);
+     c.lng+=c.v*dt/1000/100000;                       /* 向東慢慢飄 1.5~4 公尺/秒 */
+     c.lat+=Math.sin(now/9000+c.ph)*dt/1000/400000;   /* 南北微微晃 */
+     if(typeof view!=='undefined'&&
+        (Math.abs(c.lat-view.lat)>.007||Math.abs(c.lng-view.lng)>.009))spawnCloud(c,false);
+     var xy=(typeof toXY==='function')?toXY(c.lat,c.lng):[W/2,H/2];
+     var x=xy[0],y=xy[1]-70,s=c.s*((typeof view!=='undefined')?view.scale:1);
      if(is3d){
        cloudShape(x+36*s,y+64*s,s,'rgba(30,40,60,.16)');           /* 地面影子 */
        cloudShape(x,y,s,night?'rgba(70,80,110,.75)':'rgba(255,255,255,.82)');
@@ -4006,5 +4018,5 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  requestAnimationFrame(frame);
 })();
 </script>
-<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217e';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
+<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217f';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
 </html>
