@@ -3572,6 +3572,23 @@ window.addEventListener("beforeunload", save);
 document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})}</script>
+<script>/* PWA 持久儲存：防瀏覽器空間不足自動清存檔 */
+(function () {
+  var done = false;
+  function ask() {
+    if (done) return;
+    done = true;
+    try {
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persisted()
+          .then(function (p) { if (!p) return navigator.storage.persist(); })
+          .catch(function () {});
+      }
+    } catch (e) {}
+  }
+  window.addEventListener('pointerdown', ask, { once: true, passive: true });
+})();
+</script>
 
 <script>
 (function(){
@@ -3865,5 +3882,5 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  }
 })();
 </script>
-<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217c';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
+<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217d';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
 </html>
