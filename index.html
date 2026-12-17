@@ -3882,5 +3882,129 @@ btn.onclick=function(){on=!on;btn.textContent='♪ 音樂：'+(on?'開':'關');
  }
 })();
 </script>
-<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217d';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
+<script>
+/* 天氣＋時間＋雲朵：天氣依玩家位置查 Open-Meteo（免費、免 Key，30 分鐘快取），
+   分晴天/陰天/下雨；遊戲時鐘 10 倍速（現實 6 秒＝遊戲 1 分鐘），
+   凌晨/早上/中午/黃昏/夜晚不同色溫；2.5D 雲朵漂浮＋地面影子，
+   2D 只留雲的透明陰影。覆蓋層不擋點擊，戰鬥與面板在上層不受影響。 */
+(function(){
+ var cv=document.createElement('canvas');
+ cv.style.cssText='position:fixed;inset:0;z-index:12;pointer-events:none';
+ document.body.appendChild(cv);
+ var ctx=cv.getContext('2d'), W=0,H=0;
+ function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight}
+ addEventListener('resize',resize);resize();
+ var chip=document.createElement('div');
+ chip.style.cssText='position:fixed;top:calc(62px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:18;pointer-events:none;background:rgba(10,14,26,.72);color:#f5ecd7;border:1px solid rgba(201,168,76,.7);border-radius:999px;padding:3px 12px;font-size:12px;white-space:nowrap';
+ document.body.appendChild(chip);
+ /* 遊戲時鐘：首次以現實時間為起點，之後 10 倍速連續走，存檔記錨點 */
+ var anchor=null;
+ try{anchor=JSON.parse(localStorage.getItem('octo-clock')||'null')}catch(e){}
+ if(!anchor||!anchor.real){
+   var now=new Date();
+   anchor={real:Date.now(),game:now.getHours()*3600+now.getMinutes()*60+now.getSeconds()};
+   try{localStorage.setItem('octo-clock',JSON.stringify(anchor))}catch(e){}
+ }
+ function gameSec(){return (anchor.game+(Date.now()-anchor.real)/100)%86400}
+ /* 色溫關鍵影格：[小時, r,g,b, alpha]，影格之間平滑漸變 */
+ var KEYS=[[0,16,24,80,.40],[4,16,24,80,.40],[6,255,170,90,.20],[8,255,220,170,.06],
+   [12,255,244,190,.10],[15,255,230,180,.06],[17.5,255,130,55,.24],[19,40,40,110,.34],
+   [21,10,16,62,.44],[24,16,24,80,.40]];
+ function tint(hour){
+   for(var i=0;i<KEYS.length-1;i++){
+     var a=KEYS[i],b=KEYS[i+1];
+     if(hour>=a[0]&&hour<=b[0]){
+       var t=(hour-a[0])/(b[0]-a[0]||1);
+       return [a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t,a[4]+(b[4]-a[4])*t];
+     }
+   }
+   return KEYS[0].slice(1);
+ }
+ function period(hour){
+   if(hour<5)return'凌晨'; if(hour<11)return'早上'; if(hour<14)return'中午';
+   if(hour<17)return'下午'; if(hour<19)return'黃昏'; return'夜晚';
+ }
+ /* 天氣 */
+ var weather='sunny', temp=null;
+ var WLABEL={sunny:'☀️ 晴天',cloudy:'☁️ 陰天',rain:'🌧️ 下雨'};
+ function codeToWeather(c){
+   if(c===0||c===1)return'sunny';
+   if((c>=51&&c<=67)||(c>=80&&c<=82)||c>=95)return'rain';
+   return'cloudy';
+ }
+ function fetchWeather(){
+   if(typeof S==='undefined'||!S.player)return;
+   var lat=S.player.lat,lng=S.player.lng;
+   try{
+     var cache=JSON.parse(localStorage.getItem('octo-weather')||'null');
+     if(cache&&Date.now()-cache.t<30*60*1000&&Math.abs(cache.lat-lat)<.05&&Math.abs(cache.lng-lng)<.05){
+       weather=cache.w;temp=cache.temp;return;
+     }
+   }catch(e){}
+   fetch('https://api.open-meteo.com/v1/forecast?latitude='+lat.toFixed(3)+'&longitude='+lng.toFixed(3)+'&current=weather_code,temperature_2m')
+   .then(function(r){return r.json()}).then(function(d){
+     if(!d.current)return;
+     weather=codeToWeather(d.current.weather_code);temp=Math.round(d.current.temperature_2m);
+     try{localStorage.setItem('octo-weather',JSON.stringify({t:Date.now(),w:weather,temp:temp,lat:lat,lng:lng}))}catch(e){}
+   }).catch(function(){});
+ }
+ setTimeout(fetchWeather,2000);setInterval(fetchWeather,10*60*1000);
+ /* 雲朵與雨 */
+ var clouds=[],drops=[];
+ for(var i=0;i<7;i++)clouds.push({x:Math.random(),y:Math.random()*.55,s:.6+Math.random()*.9,v:.004+Math.random()*.006});
+ for(var j=0;j<130;j++)drops.push({x:Math.random(),y:Math.random(),v:.55+Math.random()*.5});
+ function cloudShape(x,y,s,fill){
+   ctx.fillStyle=fill;
+   [[0,0,46],[34,6,34],[-36,8,30],[12,-14,32]].forEach(function(p){
+     ctx.beginPath();ctx.ellipse(x+p[0]*s,y+p[1]*s,p[2]*s,p[2]*.55*s,0,0,7);ctx.fill();
+   });
+ }
+ var last=performance.now();
+ function frame(now){
+   var dt=Math.min(50,now-last);last=now;
+   var gs=gameSec(),hour=gs/3600;
+   ctx.clearRect(0,0,W,H);
+   var t=tint(hour);
+   ctx.fillStyle='rgba('+(t[0]|0)+','+(t[1]|0)+','+(t[2]|0)+','+t[3].toFixed(3)+')';
+   ctx.fillRect(0,0,W,H);
+   if(weather==='cloudy'){ctx.fillStyle='rgba(90,100,115,.16)';ctx.fillRect(0,0,W,H)}
+   if(weather==='rain'){ctx.fillStyle='rgba(50,65,90,.20)';ctx.fillRect(0,0,W,H)}
+   var is3d=(typeof view==='undefined'||view.mode3d);
+   var night=(hour<5||hour>=19);
+   var nCloud=weather==='sunny'?4:7;
+   for(var i=0;i<nCloud;i++){
+     var c=clouds[i];
+     c.x+=c.v*dt/1000; if(c.x>1.25)c.x=-.25;
+     var x=c.x*W,y=40+c.y*H*.7,s=c.s*(W/420);
+     if(is3d){
+       cloudShape(x+36*s,y+64*s,s,'rgba(30,40,60,.16)');           /* 地面影子 */
+       cloudShape(x,y,s,night?'rgba(70,80,110,.75)':'rgba(255,255,255,.82)');
+     }else{
+       cloudShape(x,y+40*s,s*1.25,'rgba(30,40,60,.20)');          /* 2D 只留透明陰影 */
+     }
+   }
+   if(weather==='sunny'&&hour>=6&&hour<18){
+     var g=ctx.createRadialGradient(W*.86,H*.08,10,W*.86,H*.08,W*.55);
+     g.addColorStop(0,'rgba(255,236,170,.35)');g.addColorStop(1,'rgba(255,236,170,0)');
+     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+   }
+   if(weather==='rain'){
+     ctx.strokeStyle='rgba(190,215,255,.55)';ctx.lineWidth=1.4;ctx.beginPath();
+     drops.forEach(function(d){
+       d.y+=d.v*dt/1000;d.x+=d.v*dt/4000;
+       if(d.y>1){d.y=-.02;d.x=Math.random()}
+       var x=d.x*W,y=d.y*H;
+       ctx.moveTo(x,y);ctx.lineTo(x-4,y+16);
+     });
+     ctx.stroke();
+   }
+   var hh=Math.floor(hour),mm=Math.floor(gs%3600/60);
+   chip.textContent=WLABEL[weather]+(temp!==null?' '+temp+'°C':'')+'　🕐 '+
+     String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')+' '+period(hour);
+   requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+})();
+</script>
+<script>(function(){var m=document.getElementById('sysMenu'),b=document.getElementById('musicBtn');if(m&&b){b.style.display='block';m.appendChild(b);var v=document.createElement('div');v.textContent='版本 20261217e';v.style.cssText='color:#8fd3ff;background:rgba(10,14,26,.92);border:1px solid #c9a84c;border-radius:8px;font-size:13px;padding:8px 10px;text-align:center';m.appendChild(v)}})();</script></body>
 </html>
